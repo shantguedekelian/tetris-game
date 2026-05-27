@@ -91,6 +91,38 @@
 
   #restart-btn:hover { background: #6690ff; }
 
+  #stats {
+    display: flex;
+    gap: 32px;
+    justify-content: center;
+    color: #e0e0e0;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .stat-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: #888;
+    text-transform: uppercase;
+  }
+
+  .stat-value {
+    font-size: 1.4rem;
+    letter-spacing: 0.05em;
+  }
+
+  #overlay .final-score {
+    color: #e0e0e0;
+    font-size: 1rem;
+    letter-spacing: 0.1em;
+  }
+
   #controls {
     color: #666;
     font-size: 0.75rem;
@@ -112,10 +144,25 @@
 
 <div id="game-wrapper">
   <h1>Tetris</h1>
+  <div id="stats">
+    <div class="stat">
+      <span class="stat-label">Score</span>
+      <span class="stat-value" id="stat-score">0</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Level</span>
+      <span class="stat-value" id="stat-level">1</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Lines</span>
+      <span class="stat-value" id="stat-lines">0</span>
+    </div>
+  </div>
   <div id="board-container">
     <div id="board"></div>
     <div id="overlay">
       <h2>GAME OVER</h2>
+      <p class="final-score" id="final-score"></p>
       <button id="restart-btn">Restart</button>
     </div>
   </div>
@@ -179,7 +226,12 @@ const PIECE_KEYS = Object.keys(PIECES);
 // Wall kick offsets to try when rotation fails [dx, dy]
 const KICKS = [[0,0],[1,0],[-1,0],[2,0],[-2,0]];
 
+const LINE_POINTS = [0, 100, 300, 500, 800];
+const BASE_TICK_MS = 500;
+const MIN_TICK_MS  = 80;
+
 let board, piece, gameOver, tickTimer;
+let score, level, lines;
 
 function createBoard() {
   return Array.from({length: ROWS}, () => Array(COLS).fill(null));
@@ -231,6 +283,26 @@ function clearLines() {
       r++; // recheck same row index
     }
   }
+  if (cleared === 0) return;
+  score += LINE_POINTS[cleared];
+  lines += cleared;
+  const newLevel = Math.floor(lines / 10) + 1;
+  if (newLevel !== level) {
+    level = newLevel;
+    clearInterval(tickTimer);
+    tickTimer = setInterval(tick, tickInterval());
+  }
+  updateStats();
+}
+
+function tickInterval() {
+  return Math.max(MIN_TICK_MS, BASE_TICK_MS - (level - 1) * 40);
+}
+
+function updateStats() {
+  document.getElementById('stat-score').textContent = score;
+  document.getElementById('stat-level').textContent = level;
+  document.getElementById('stat-lines').textContent = lines;
 }
 
 function moveLeft()  { if (valid(piece, piece.rotation, piece.x - 1, piece.y)) piece.x--; render(); }
@@ -277,6 +349,7 @@ function tick() {
 function endGame() {
   gameOver = true;
   clearInterval(tickTimer);
+  document.getElementById('final-score').textContent = `Score: ${score}`;
   document.getElementById('overlay').classList.add('visible');
 }
 
@@ -335,9 +408,13 @@ function startGame() {
   board = createBoard();
   piece = randomPiece();
   gameOver = false;
+  score = 0;
+  level = 1;
+  lines = 0;
+  updateStats();
   document.getElementById('overlay').classList.remove('visible');
   clearInterval(tickTimer);
-  tickTimer = setInterval(tick, TICK_MS);
+  tickTimer = setInterval(tick, tickInterval());
   render();
 }
 
